@@ -125,13 +125,12 @@
       "SELECT DISTINCT ?kg ?title ?description ?modified ?license WHERE {",
       "VALUES ?kg { " + uris + " }",
       "?kg databus:account <" + KGUtils.CATALOG_URI + "> .",
-      "OPTIONAL { ?kg dct:title ?title }",
-      "OPTIONAL { ?kg dct:description ?description }",
-      "OPTIONAL { SELECT ?kg (MAX(?date) AS ?modified) WHERE {",
+      "{ { ?kg dct:title ?title }",
+      "UNION { ?kg dct:description ?description }",
+      "UNION { SELECT ?kg (MAX(?date) AS ?modified) WHERE {",
       "VALUES ?kg { " + uris + " } ?version databus:group ?kg ; dct:modified ?date .",
       "} GROUP BY ?kg }",
-      "OPTIONAL { SELECT DISTINCT ?kg ?license WHERE {",
-      "VALUES ?kg { " + uris + " } ?release databus:group ?kg ; dct:license ?license . } }",
+      "UNION { ?release databus:group ?kg ; dct:license ?license . } }",
       "}"
     ].join("\n");
     const mossQuery = [
@@ -139,12 +138,12 @@
       "SELECT ?kg ?size ?domain ?keyword ?endpoint ?maintainer ?homepage WHERE {",
       "VALUES ?kg { " + uris + " }",
       "?kg a databus:Group .",
-      "OPTIONAL { ?kg dcat:byteSize ?size }",
-      "OPTIONAL { ?kg dct:subject ?domain }",
-      "OPTIONAL { ?kg schema:keywords ?keyword }",
-      "OPTIONAL { ?kg void:sparqlEndpoint ?endpoint }",
-      "OPTIONAL { ?kg schema:maintainer ?person . ?person foaf:name ?maintainer }",
-      "OPTIONAL { ?kg foaf:homepage ?homepage }",
+      "{ { ?kg dcat:byteSize ?size }",
+      "UNION { ?kg dct:subject ?domain }",
+      "UNION { ?kg schema:keywords ?keyword }",
+      "UNION { ?kg void:sparqlEndpoint ?endpoint }",
+      "UNION { ?kg schema:maintainer ?person . ?person foaf:name ?maintainer }",
+      "UNION { ?kg foaf:homepage ?homepage } }",
       "}"
     ].join("\n");
     const responses = await Promise.allSettled([query(DATABUS, databusQuery), query(MOSS, mossQuery)]);
