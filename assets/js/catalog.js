@@ -222,16 +222,20 @@ select ?kgDatabusUri ?size ?domain where {
   }
 
   async function loadFrequencyMap(uris) {
-    const query = KGFrequency.buildQuery(uris);
-    if (!query) return new Map();
-    try {
-      const rows = await fetchSparql(SPARQL_DATABUS_ENDPOINT, query);
-      return new Map(rows.filter((row) => row.kg?.value).map((row) =>
-        [row.kg.value, KGFrequency.describe(row.releases?.value)]));
-    } catch (error) {
-      console.error("Could not load KG release frequency:", error);
-      return new Map();
+    const frequencies = new Map();
+    for (const batch of KGFrequency.batches(uris)) {
+      const query = KGFrequency.buildQuery(batch);
+      if (!query) continue;
+      try {
+        const rows = await fetchSparql(SPARQL_DATABUS_ENDPOINT, query);
+        rows.filter((row) => row.kg?.value).forEach((row) => {
+          frequencies.set(row.kg.value, KGFrequency.describe(row.releases?.value));
+        });
+      } catch (error) {
+        console.error("Could not load KG release frequency:", error);
+      }
     }
+    return frequencies;
   }
 
   async function loadCatalogData() {

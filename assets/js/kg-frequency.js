@@ -18,6 +18,13 @@ WHERE {
 GROUP BY ?kg`;
   }
 
+  function batches(uris) {
+    const unique = [...new Set(uris)];
+    const result = [];
+    for (let i = 0; i < unique.length; i += 25) result.push(unique.slice(i, i + 25));
+    return result;
+  }
+
   function describe(value) {
     if (value === undefined || value === null || !/^\d+$/.test(String(value))) return null;
     const count = Number(value);
@@ -27,5 +34,5 @@ GROUP BY ?kg`;
     return { count, label };
   }
 
-  window.KGFrequency = { buildQuery, describe };
+  window.KGFrequency = { buildQuery, describe, batches };
 })();

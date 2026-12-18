@@ -28,3 +28,12 @@ test('queries only distinct catalog groups and keeps zero counts', () => {
   assert.match(query, /P180D/);
   assert.equal(buildQuery([]), null);
 });
+
+test('splits distinct groups into bounded batches', () => {
+  const { batches } = context.window.KGFrequency;
+  const groups = Array.from({ length: 53 }, (_, i) => 'group-' + i);
+  const result = batches([...groups, groups[0]]);
+  assert.deepEqual(Array.from(result, (batch) => batch.length), [25, 25, 3]);
+  assert.deepEqual(Array.from(result, (batch) => Array.from(batch)).flat(), groups);
+  assert.equal(batches([]).length, 0);
+});
