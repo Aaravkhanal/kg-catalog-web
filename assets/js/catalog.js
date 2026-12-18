@@ -156,6 +156,11 @@ select ?kgDatabusUri ?size ?domain where {
           " • License: " +
           licenseHtml +
           "</p>" +
+          '<p class="meta">Release frequency: ' +
+          (item.frequency
+            ? e(item.frequency.label) + ' (' + e(item.frequency.count) + ' dated releases in 180 days)'
+            : 'Unavailable') +
+          "</p>" +
           '<a class="btn secondary" href="kg.html?id=' +
           encodeURIComponent(item.id) +
           '">Open profile</a>' +
@@ -216,6 +221,19 @@ select ?kgDatabusUri ?size ?domain where {
     }
   }
 
+  async function loadFrequencyMap(uris) {
+    const query = KGFrequency.buildQuery(uris);
+    if (!query) return new Map();
+    try {
+      const rows = await fetchSparql(SPARQL_DATABUS_ENDPOINT, query);
+      return new Map(rows.filter((row) => row.kg?.value).map((row) =>
+        [row.kg.value, KGFrequency.describe(row.releases?.value)]));
+    } catch (error) {
+      console.error("Could not load KG release frequency:", error);
+      return new Map();
+    }
+  }
+
   async function loadCatalogData() {
     try {
       const [rows, mossMetadataById] = await Promise.all([
@@ -269,5 +287,9 @@ select ?kgDatabusUri ?size ?domain where {
     });
 
     run();
+    loadFrequencyMap(data.map((item) => item.kgUri)).then((frequencies) => {
+      data.forEach((item) => { item.frequency = frequencies.get(item.kgUri) || null; });
+      run();
+    });
   });
 })();
