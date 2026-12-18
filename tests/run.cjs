@@ -1,8 +1,15 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 
+const unitFiles = fs.readdirSync(__dirname)
+  .filter((name) => name.endsWith('.test.cjs') && ![
+    'browser.test.cjs', 'download-counts.test.cjs', 'distribution-monitoring.test.cjs'
+  ].includes(name))
+  .map((name) => 'tests/' + name);
+
 const suites = {
-  unit: ['tests/size-metrics.test.cjs'],
+  unit: unitFiles,
   rdf: ['tests/download-counts.test.cjs', 'tests/distribution-monitoring.test.cjs'],
   browser: ['tests/browser.test.cjs']
 };
