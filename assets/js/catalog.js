@@ -99,6 +99,14 @@ select ?kgDatabusUri ?size ?domain where {
     };
   }
 
+  function compareDatesDescending(a, b) {
+    const first = Date.parse(a);
+    const second = Date.parse(b);
+    if (!Number.isFinite(first)) return Number.isFinite(second) ? 1 : 0;
+    if (!Number.isFinite(second)) return -1;
+    return second - first;
+  }
+
   function applyFilters(data, filters) {
     let list = data.slice();
 
@@ -109,9 +117,9 @@ select ?kgDatabusUri ?size ?domain where {
     if (filters.sort === "size") {
       list.sort(KGUtils.compareSizes);
     } else if (filters.sort === "recent") {
-      list.sort((a, b) => KGUtils.daysSince(a.lastUpdated) - KGUtils.daysSince(b.lastUpdated));
+      list.sort((a, b) => compareDatesDescending(a.lastUpdated, b.lastUpdated));
     } else if (filters.sort === "added") {
-      list.sort((a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt));
+      list.sort((a, b) => compareDatesDescending(a.addedAt, b.addedAt));
     } else {
       list.sort((a, b) => a.name.localeCompare(b.name));
     }
