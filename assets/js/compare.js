@@ -76,24 +76,30 @@
       ["Keywords", (g) => field(g, "keyword")],
       ["Registered data size", (g) => {
         if (failed.has("size")) return "Unavailable";
-        const size = KGUtils.resolveSizeValues(values(g, "size"));
+        const sizes = values(g, "size");
+        if (!sizes.length) return "Not provided";
+        const size = KGUtils.resolveSizeValues(sizes);
         return size === null ? "Unknown" : escapeHtml(KGUtils.formatBytes(size));
       }],
       ["Registered licenses", (g) => field(g, "license", (v) => escapeHtml(KGUtils.formatLicenseInfo(v).label))],
       ["Last modified", (g) => {
         if (failed.has("modified")) return "Unavailable";
-        const dates = values(g, "modified").filter((v) => Number.isFinite(Date.parse(v)));
-        if (!dates.length) return "Not provided";
+        const modified = values(g, "modified");
+        if (!modified.length) return "Not provided";
+        const dates = modified.filter((v) => Number.isFinite(Date.parse(v)));
+        if (!dates.length) return "Unknown";
         dates.sort((a, b) => Date.parse(b) - Date.parse(a));
         return escapeHtml(KGUtils.formatDateTime(dates[0]));
       }],
+      ["Registered formats", (g) => field(g, "format")],
+      ["Registered downloads", (g) => field(g, "download", safeLink)],
       ["SPARQL endpoints", (g) => field(g, "endpoint", safeLink)],
       ["Maintainers", (g) => field(g, "maintainer")],
       ["Homepages", (g) => field(g, "homepage", safeLink)]
     ];
     root.innerHTML =
       (failed.size ? '<p role="status">Some metadata services could not be reached. Available fields are shown below.</p>' : "") +
-      '<p class="meta">Size covers the latest registered version of each artifact and does not establish download availability. Licenses are collected across registered versions.</p>' +
+      '<p class="meta">Size covers the latest registered version of each artifact and does not establish download availability. Licenses, formats and download links are collected across registered versions. Registered links do not establish current availability.</p>' +
       '<div class="comparison-scroll" tabindex="0" role="region" aria-label="Graph comparison table">' +
       '<table class="comparison-table"><thead><tr><th scope="col">Metadata</th>' +
       ordered.map((g) => '<th scope="col"><a href="kg.html?id=' + encodeURIComponent(g.id) + '">' +
@@ -122,7 +128,7 @@
     ].join("\n");
     const databusQuery = [
       prefixes,
-      "SELECT DISTINCT ?kg ?title ?description ?modified ?license WHERE {",
+      "SELECT DISTINCT ?kg ?title ?description ?modified ?license ?format ?download WHERE {",
       "VALUES ?kg { " + uris + " }",
       "?kg databus:account <" + KGUtils.CATALOG_URI + "> .",
       "{ { ?kg dct:title ?title }",
@@ -130,7 +136,9 @@
       "UNION { SELECT ?kg (MAX(?date) AS ?modified) WHERE {",
       "VALUES ?kg { " + uris + " } ?version databus:group ?kg ; dct:modified ?date .",
       "} GROUP BY ?kg }",
-      "UNION { ?release databus:group ?kg ; dct:license ?license . } }",
+      "UNION { ?release databus:group ?kg ; dct:license ?license . }",
+      "UNION { ?release databus:group ?kg ; dcat:distribution ?distribution . ?distribution databus:formatExtension ?format . }",
+      "UNION { ?release databus:group ?kg ; dcat:distribution ?distribution . ?distribution dcat:downloadURL ?download . } }",
       "}"
     ].join("\n");
     const mossQuery = [
@@ -148,7 +156,7 @@
     ].join("\n");
     const responses = await Promise.allSettled([query(DATABUS, databusQuery), query(MOSS, mossQuery)]);
     const failed = new Set();
-    if (responses[0].status === "rejected") ["title", "description", "modified", "license"].forEach((k) => failed.add(k));
+    if (responses[0].status === "rejected") ["title", "description", "modified", "license", "format", "download"].forEach((k) => failed.add(k));
     if (responses[1].status === "rejected") ["size", "domain", "keyword", "endpoint", "maintainer", "homepage"].forEach((k) => failed.add(k));
     const graphs = collect(responses.flatMap((r) => r.status === "fulfilled" ? r.value : []), ids);
     render(root, ids, graphs, failed);

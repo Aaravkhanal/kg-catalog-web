@@ -63,7 +63,8 @@ test('fixture browser checks', async (t) => {
       let rows;
       if (query.includes('SELECT DISTINCT ?kg ?title ?description ?modified ?license')) {
         rows = ['normal', 'small'].map((id) => ({ kg: { value: fixture.base + '/' + id },
-          title: fixture.literal(id), description: fixture.literal('Description ' + id) }));
+          title: fixture.literal(id), description: fixture.literal('Description ' + id),
+          ...(id === 'normal' ? { format: fixture.literal('ttl'), download: fixture.literal('https://example.org/data.ttl'), modified: fixture.literal('invalid') } : {}) }));
       } else if (query.includes('SELECT ?kg ?size ?domain ?keyword ?endpoint ?maintainer ?homepage')) {
         rows = [{ kg: { value: fixture.base + '/normal' }, size: fixture.literal('2500000000'),
           keyword: fixture.literal('RDF') }];
@@ -280,6 +281,10 @@ test('fixture browser checks', async (t) => {
     await page.getByRole('table', { name: '' }).waitFor();
     assert.match(await page.locator('.comparison-table').textContent(), /Description normal/);
     assert.match(await page.locator('.comparison-table').textContent(), /Not provided/);
+    const table = page.locator('.comparison-table');
+    assert.match(await table.getByRole('row').filter({ hasText: 'Registered formats' }).textContent(), /ttl/);
+    assert.equal(await table.getByRole('link', { name: 'https://example.org/data.ttl' }).getAttribute('href'), 'https://example.org/data.ttl');
+    assert.match(await table.getByRole('row').filter({ hasText: 'Last modified' }).textContent(), /Unknown.*Not provided/);
     failMoss = true;
     try {
       await page.reload();
