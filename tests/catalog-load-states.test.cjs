@@ -50,6 +50,25 @@ test('Databus failure offers a retry and a successful retry renders the catalog'
   assert.match(elements['catalog-list'].innerHTML, /Example/);
 });
 
+test('HTTP errors and malformed responses show unavailable instead of an empty catalog', async () => {
+  for (const failure of [
+    { ok: false, status: 503 },
+    { ok: true, json: async () => ({ results: {} }) },
+    { ok: true, json: async () => ({ results: { bindings: {} } }) }
+  ]) {
+    let current = failure;
+    const elements = setup(async (url) => url.includes('moss.dev') ? response([]) : current);
+    await tick();
+    assert.equal(elements['result-count'].textContent, 'Unavailable');
+    assert.match(elements['catalog-list'].innerHTML, /Retry/);
+    current = response([]);
+    elements['retry-catalog'].listeners.click();
+    await tick();
+    assert.equal(elements['result-count'].textContent, '0 graphs');
+    assert.match(elements['catalog-list'].innerHTML, /No graphs match/);
+  }
+});
+
 test('a missing domain is described as unspecified', async () => {
   const elements = setup(async (url) => url.includes('moss.dev')
     ? response([{ kgDatabusUri: { value: group } }])

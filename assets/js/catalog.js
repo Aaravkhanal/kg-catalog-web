@@ -190,7 +190,8 @@ select ?kgDatabusUri ?size ?domain where {
 
     if (!response.ok) throw new Error("SPARQL request failed: " + response.status);
     const payload = await response.json();
-    return payload && payload.results && payload.results.bindings ? payload.results.bindings : [];
+    if (!Array.isArray(payload?.results?.bindings)) throw new Error("Invalid SPARQL response");
+    return payload.results.bindings;
   }
 
   async function loadMossMetadataMap() {
