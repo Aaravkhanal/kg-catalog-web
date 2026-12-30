@@ -40,6 +40,9 @@ test('fixture browser checks', async (t) => {
   let delayTotal = false;
   let releaseTotal;
   let delayDownloads = false;
+  let delayFrequency = false;
+  let releaseFrequency;
+  let failFrequency = false;
   let releaseDownloads;
   let failDownloads = false;
   let delayRelated = false;
@@ -95,6 +98,8 @@ test('fixture browser checks', async (t) => {
         });
         rows.push({ complete: fixture.literal('1') });
       } else if (query.includes('COUNT(DISTINCT ?version) AS ?releases')) {
+        if (delayFrequency) await new Promise((resolve) => { releaseFrequency = resolve; });
+        if (failFrequency) return route.fulfill({ status: 503, body: 'Frequency unavailable' });
         rows = [{ kg: { value: fixture.base + '/normal' },
           releases: fixture.literal('13') }];
       } else if (query.includes('SELECT ?totalBytes')) {
@@ -133,8 +138,18 @@ test('fixture browser checks', async (t) => {
   await page.route('**/*', routeFixture);
 
   await t.test('catalog displays dated release frequency', async () => {
+    delayFrequency = true;
     await page.goto(baseUrl + '/catalog.html');
+    await page.getByText('Release frequency: Loading…').first().waitFor();
+    while (!releaseFrequency) await new Promise((resolve) => setTimeout(resolve, 10));
+    delayFrequency = false;
+    releaseFrequency();
     await page.getByText('Release frequency: Frequent (13 dated releases in 180 days)').waitFor();
+    failFrequency = true;
+    try {
+      await page.reload();
+      await page.getByText('Release frequency: Unavailable').first().waitFor();
+    } finally { failFrequency = false; }
   });
 
   await t.test('homepage loading, total, rankings, aggregate exclusion and visualization', async () => {

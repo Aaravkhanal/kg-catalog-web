@@ -159,7 +159,7 @@ select ?kgDatabusUri ?size ?domain where {
           '<p class="meta">Release frequency: ' +
           (item.frequency
             ? e(item.frequency.label) + ' (' + e(item.frequency.count) + ' dated releases in 180 days)'
-            : 'Unavailable') +
+            : item.frequency === undefined ? 'Loading…' : 'Unavailable') +
           "</p>" +
           '<a class="btn secondary" href="kg.html?id=' +
           encodeURIComponent(item.id) +
