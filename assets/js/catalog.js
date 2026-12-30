@@ -41,8 +41,8 @@ WHERE {
   ?kg dct:title ?kgTitle .
 
   ?version databus:group ?kg ;
-           dct:modified ?lastModified ;
-           dct:license ?license .
+           dct:modified ?lastModified .
+  OPTIONAL { ?version dct:license ?license . }
 
 }
 GROUP BY ?kg ?kgTitle ?license ?lastModified ?addedAt

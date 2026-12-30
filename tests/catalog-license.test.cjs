@@ -50,3 +50,12 @@ test('catalog shows one card with both licenses for a graph', async () => {
   assert.match(result.html, /CC BY 4\.0/);
   assert.match(result.html, /CC0 1\.0/);
 });
+
+test('catalog retains a graph without license metadata', async () => {
+  const result = await renderCatalog(`
+    <${base}/example> db:account <${base}> ; dct:title "Example" .
+    ex:a db:group <${base}/example> ; dct:modified ${timestamp} ; dct:issued ${timestamp} .
+  `);
+  assert.equal(result.count, '1 graphs');
+  assert.match(result.html, /License: n\/a/);
+});
