@@ -84,3 +84,61 @@ test('a successful empty result remains an empty catalog', async () => {
   assert.equal(elements['result-count'].textContent, '0 graphs');
   assert.match(elements['catalog-list'].innerHTML, /No graphs match/);
 });
+
+async function loadHomepage(countResponse, domain) {
+  const elements = Object.fromEntries([
+    'statGraphs', 'statUpdated30', 'statTopDomain', 'statTotalSize',
+    'largest-list', 'latest-list', 'recently-added-list'
+  ].map((id) => [id, {}]));
+  let start;
+  const context = vm.createContext({
+    URL, console: { error() {} },
+    document: {
+      getElementById: (id) => elements[id],
+      querySelectorAll: () => [],
+      addEventListener: (_, fn) => { start = fn; }
+    },
+    fetch: async (url) => {
+      const query = new URL(url).searchParams.get('query');
+      if (query.includes('updatedKGs')) return countResponse();
+      if (query.includes('kgDatabusUri')) {
+        return response([{
+          kgDatabusUri: { value: group }, size: { value: '1000' },
+          ...(domain === undefined ? {} : { domain: { value: domain } })
+        }]);
+      }
+      return response([{ kg: { value: group }, kgTitle: { value: 'Example' },
+        lastModified: { value: '2026-01-01T00:00:00Z' } }]);
+    }
+  });
+  context.window = context;
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/js/common.js'), 'utf8'), context);
+  context.KGUtils.loadDownloadCounts = async () => new Map();
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/js/index.js'), 'utf8'), context);
+  await start();
+  return elements;
+}
+
+test('homepage uses the same missing domain label as the catalog', async () => {
+  for (const domain of [undefined, '', 'Cross-domain']) {
+    const elements = await loadHomepage(() => response([{ updatedKGs: { value: '2' } }]), domain);
+    const label = domain || 'Domain not specified';
+    assert.equal(elements.statTopDomain.textContent, label + ' (1 KGs)');
+    assert.match(elements['largest-list'].innerHTML, new RegExp(label));
+    assert.match(elements['latest-list'].innerHTML, new RegExp(label));
+  }
+});
+
+test('homepage distinguishes unavailable update counts from zero', async () => {
+  for (const [countResponse, expected] of [
+    [() => response([{ updatedKGs: { value: '2' } }]), '2'],
+    [() => response([{ updatedKGs: { value: '0' } }]), '0'],
+    [() => response([]), 'Unavailable'],
+    [() => response([{ updatedKGs: { value: 'invalid' } }]), 'Unavailable'],
+    [() => ({ ok: false, status: 503 }), 'Unavailable'],
+    [() => { throw new Error('offline'); }, 'Unavailable']
+  ]) {
+    const elements = await loadHomepage(countResponse);
+    assert.equal(elements.statUpdated30.textContent, expected);
+  }
+});
